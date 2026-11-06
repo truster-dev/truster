@@ -60,8 +60,8 @@ func TestLoad(t *testing.T) {
 			if tt.name == "valid config" {
 				if cfg.Email == nil {
 					t.Error("email configuration was not loaded")
-				} else if cfg.Email.VerificationMode != "disabled" {
-					t.Errorf("email verification mode = %q, want disabled", cfg.Email.VerificationMode)
+				} else if cfg.Email.VerificationMode != "provider" {
+					t.Errorf("email verification mode = %q, want provider", cfg.Email.VerificationMode)
 				}
 			}
 		})
@@ -738,8 +738,33 @@ func TestValidateEmailConfiguration(t *testing.T) {
 
 	provider := validTestConfig()
 	provider.Email = &EmailConfig{VerificationMode: "provider", OTPTTL: Duration(5 * time.Minute)}
+	if err := validate(&provider); err != nil {
+		t.Fatalf("provider verification without SMTP rejected: %v", err)
+	}
+	if provider.SendsEmail() {
+		t.Fatal("provider verification without SMTP sends email")
+	}
+	provider.Email = validEmailConfig()
+	provider.Email.OTPSecretName = ""
 	if err := validate(&provider); err == nil {
-		t.Fatal("provider verification accepted without OTP and SMTP configuration")
+		t.Fatal("provider verification with SMTP accepted without an OTP secret")
+	}
+	provider.Email = validEmailConfig()
+	if err := validate(&provider); err != nil || !provider.SendsEmail() {
+		t.Fatalf("provider verification with SMTP: sends email = %v, error = %v", provider.SendsEmail(), err)
+	}
+
+	strict := validTestConfig()
+	strict.Email = &EmailConfig{VerificationMode: "strict", OTPSecretName: "TRUSTER_OTP_SECRET", OTPTTL: Duration(5 * time.Minute)}
+	if err := validate(&strict); err == nil {
+		t.Fatal("strict verification accepted without SMTP configuration")
+	}
+
+	disabled.Email = validEmailConfig()
+	disabled.Email.VerificationMode = "disabled"
+	disabled.Email.OTPSecretName = ""
+	if err := validate(&disabled); err != nil || disabled.SendsEmail() {
+		t.Fatalf("disabled verification with SMTP: sends email = %v, error = %v", disabled.SendsEmail(), err)
 	}
 }
 

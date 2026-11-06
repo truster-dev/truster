@@ -168,8 +168,14 @@ func TestConfigSchemaContracts(t *testing.T) {
 			addEmail(cfg)
 			delete(cfg["email"].(map[string]any)["smtp"].(map[string]any), "credentials_secret")
 		}},
-		{"provider verification requires delivery configuration", false, func(cfg map[string]any) {
+		{"provider verification without SMTP", true, func(cfg map[string]any) {
 			cfg["email"] = map[string]any{"verification_mode": "provider"}
+		}},
+		{"default verification without SMTP", true, func(cfg map[string]any) {
+			cfg["email"] = map[string]any{}
+		}},
+		{"strict verification requires SMTP", false, func(cfg map[string]any) {
+			cfg["email"] = map[string]any{"verification_mode": "strict", "otp_secret_name": "OTP"}
 		}},
 		{"client requires effective redirect URI", false, func(cfg map[string]any) {
 			delete(cfg["static_policy"].(map[string]any), "default_redirect_uris")
@@ -220,6 +226,33 @@ func TestConfigSchemaContracts(t *testing.T) {
 				"groups": map[string]any{"alice@localhost": []any{"developers"}},
 			}
 		}},
+	}
+
+	// SMTP needs an OTP secret unless verification is disabled and there is no email connector.
+	for _, mode := range []string{"", "provider", "strict", "disabled"} {
+		for _, direct := range []bool{false, true} {
+			for _, secret := range []bool{false, true} {
+				tests = append(tests, struct {
+					name   string
+					valid  bool
+					mutate func(map[string]any)
+				}{fmt.Sprintf("SMTP mode=%q direct=%t secret=%t", mode, direct, secret), secret || mode == "disabled" && !direct, func(cfg map[string]any) {
+					addEmail(cfg)
+					if !direct {
+						delete(cfg["user_login_connectors"].(map[string]any), "email")
+					}
+					email := cfg["email"].(map[string]any)
+					if mode == "" {
+						delete(email, "verification_mode")
+					} else {
+						email["verification_mode"] = mode
+					}
+					if !secret {
+						delete(email, "otp_secret_name")
+					}
+				}})
+			}
+		}
 	}
 
 	for _, test := range tests {
@@ -576,6 +609,11 @@ func compileConfigSchema(t *testing.T) *jsonschema.Schema {
 	}
 	if got := schemaDocument.(map[string]any)["$id"]; got != configSchemaID {
 		t.Fatalf("schema ID = %v, want %s", got, configSchemaID)
+	}
+	email := schemaDocument.(map[string]any)["$defs"].(map[string]any)["email"].(map[string]any)
+	mode := email["properties"].(map[string]any)["verification_mode"].(map[string]any)
+	if got := mode["default"]; got != "provider" {
+		t.Fatalf("schema verification default = %v, want provider", got)
 	}
 	compiler := jsonschema.NewCompiler()
 	compiler.AssertFormat()

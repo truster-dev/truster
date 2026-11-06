@@ -302,9 +302,11 @@ An `email` connector adds direct sign-in with a typed one-time code. The same
 email configuration verifies OAuth identities according to the configured
 verification policy.
 
-The `email` configuration is optional. When it is omitted, email verification is
-disabled and Truster accepts the provider's chosen email and preserves its
-`email_verified` assertion.
+The `email` configuration is optional. When it is omitted, Truster uses
+`provider` verification but cannot send one-time codes. A current provider
+verification assertion or prior local verification of the same connector
+identity and exact email permits sign-in, subject to client and user policy.
+Without either, sign-in is denied before an authorization code is issued.
 
 ```jsonc
 "email": {
@@ -330,19 +332,38 @@ disabled and Truster accepts the provider's chosen email and preserves its
 }
 ```
 
-`verification_mode` defaults to `disabled`:
+`verification_mode` defaults to `provider`:
 
-- `disabled` accepts the provider's chosen email without local verification and
-  preserves the provider's `email_verified` assertion. SMTP is not required.
-- `provider` trusts a current upstream `email_verified` assertion, otherwise it
-  requires local verification.
+- `provider` accepts a current upstream `email_verified` assertion or a prior
+  local verification of the same connector identity and exact email. Otherwise
+  it sends a one-time code when SMTP is configured, or denies sign-in when it
+  is not.
 - `strict` ignores the provider assertion and requires local verification once
-  for each connector identity and exact email.
+  for each connector identity and exact email. It requires SMTP.
+- `disabled` accepts the provider's chosen email even when the provider marks
+  it unverified. The token's `email_verified` is true if either the provider
+  marks the email verified or the same connector identity previously verified
+  that email locally; otherwise it is false. Because the email becomes the
+  token `sub` and selects the user's groups, use this mode only with providers
+  that control every address they can return.
 
-`provider` and `strict` require complete OTP and SMTP configuration. A direct
-`email` connector also always requires OTP and SMTP, regardless of verification
-mode, because the code is its authentication mechanism. In `disabled` mode SMTP
-may be omitted; if supplied, it is still validated during startup.
+Refresh applies the same mode, so a grant whose email no longer satisfies it is
+revoked.
+
+Changing the verification mode does not invalidate already-issued access or ID
+tokens, or outstanding authorization codes. When tightening verification
+requirements, consider invalidating outstanding authorization codes and revoking
+existing refresh grants to force reauthentication. These actions do not invalidate
+issued JWTs: downstream services may continue accepting them until expiry.
+Immediate access removal requires enforcement at downstream services; deleting
+database records alone is insufficient. Blanket refresh-grant revocation is
+optional because refresh already rechecks the current verification policy.
+
+SMTP is optional in `provider` and `disabled` modes; when supplied, it is
+validated during startup, and in `provider` mode it also requires
+`otp_secret_name`. `strict` and a direct `email` connector always require OTP
+and SMTP configuration, because a code is their verification or authentication
+mechanism.
 
 SMTP authentication is optional. When `credentials_secret` is configured, its
 secret must contain `{"username":"...","password":"..."}`; when omitted,

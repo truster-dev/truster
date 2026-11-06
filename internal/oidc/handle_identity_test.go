@@ -22,6 +22,8 @@ func TestIdentitySelectionRejectsTamperingAndReplay(t *testing.T) {
 	server, captures := authorizeServer(t, map[string]config.ConnectorConfig{
 		"github": {Type: "github", DisplayName: "GitHub"},
 	})
+	// Only disabled verification lets an unverified address complete sign-in without a code.
+	server.config.Email = &config.EmailConfig{VerificationMode: "disabled"}
 	captures["github"].identity = upstream.Identity{Subject: "123", Emails: []upstream.Email{
 		{Address: "primary@example.com", Primary: true},
 		{Address: "verified@example.com", Verified: true},

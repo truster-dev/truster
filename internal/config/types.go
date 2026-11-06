@@ -204,11 +204,48 @@ type GenericRefreshConfig struct {
 
 // EmailConfig controls optional email verification and direct email authentication.
 type EmailConfig struct {
-	VerificationMode string           `json:"verification_mode"`
+	VerificationMode VerificationMode `json:"verification_mode"`
 	OTPSecretName    string           `json:"otp_secret_name"`
 	OTPTTL           Duration         `json:"otp_ttl,omitempty"`
 	SMTP             *SMTPConfig      `json:"smtp,omitempty"`
 	Turnstile        *TurnstileConfig `json:"turnstile,omitempty"`
+}
+
+// VerificationMode selects when Truster requires local email verification.
+type VerificationMode string
+
+// Email verification modes.
+const (
+	// VerificationDisabled accepts any upstream email, even one the provider marks unverified.
+	VerificationDisabled VerificationMode = "disabled"
+	// VerificationProvider accepts an email the provider marks verified, or one the
+	// same connector account previously verified with a one-time code.
+	VerificationProvider VerificationMode = "provider"
+	// VerificationStrict ignores the provider's assertion and accepts only an email the
+	// same connector account previously verified with a one-time code.
+	VerificationStrict VerificationMode = "strict"
+)
+
+// Resolved returns the effective verification mode; an unset mode is "provider".
+func (m VerificationMode) Resolved() VerificationMode {
+	if m == "" {
+		return VerificationProvider
+	}
+	return m
+}
+
+// SendsEmail reports whether Truster delivers one-time codes: always for a
+// direct email connector, and for verification when SMTP is configured.
+func (c *Config) SendsEmail() bool {
+	if c.Email == nil {
+		return false
+	}
+	for _, connector := range c.UserLoginConnectors {
+		if connector.Type == "email" {
+			return true
+		}
+	}
+	return c.Email.VerificationMode.Resolved() != VerificationDisabled && c.Email.SMTP != nil
 }
 
 // SMTPConfig configures the verification email SMTP transport.

@@ -96,7 +96,6 @@ Save this configuration as `.truster-local/config.jsonc`:
   },
 
   "email": {
-    "verification_mode": "disabled",
     "otp_secret_name": "otp-secret",
     "smtp": {
       "host": "localhost",

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/truster-dev/truster/v3/internal/authpolicy"
+	"github.com/truster-dev/truster/v3/internal/email"
 	"github.com/truster-dev/truster/v3/internal/statedb"
 	"github.com/truster-dev/truster/v3/internal/upstream"
 )
@@ -83,41 +84,31 @@ func (s *Server) acceptOrChallenge(w http.ResponseWriter, r *http.Request, state
 		s.redirectAuthorizationError(w, r, state.RedirectURI, state.OIDCState, oauthAuthorizationErrorServer, failureCallbackIdentity)
 		return
 	}
-	email, err := normalizeEmail(emailAssertion.Address)
+	address, err := normalizeEmail(emailAssertion.Address)
 	if err != nil {
 		s.redirectAuthorizationError(w, r, state.RedirectURI, state.OIDCState, oauthAuthorizationErrorServer, failureCallbackEmail)
 		return
 	}
-	exists, local, err := s.store.CredentialVerified(id, subject, email)
+	exists, local, err := s.store.CredentialVerified(id, subject, address)
 	if err != nil {
 		s.redirectAuthorizationError(w, r, state.RedirectURI, state.OIDCState, oauthAuthorizationErrorServer, failureCallbackCredentialLookup)
 		return
 	}
-	mode := "disabled"
-	if s.config.Email != nil {
-		mode = s.config.Email.VerificationMode
-	}
-	accepted := verificationAccepted(mode, emailAssertion.Verified, local)
-	if accepted {
+	if email.Verified(s.config.Email, emailAssertion.Verified, local) {
 		if !exists || emailAssertion.Verified {
-			if err = s.store.SaveCredential(id, subject, email, local, time.Now()); err != nil {
+			if err = s.store.SaveCredential(id, subject, address, local, time.Now()); err != nil {
 				s.redirectAuthorizationError(w, r, state.RedirectURI, state.OIDCState, oauthAuthorizationErrorServer, failureCallbackCredentialSave)
 				return
 			}
 		}
-		s.complete(w, r, state, subject, email, local || emailAssertion.Verified)
+		s.complete(w, r, state, subject, address, local || emailAssertion.Verified)
 		return
 	}
 	if s.config.Email == nil || s.mailer == nil {
 		s.redirectAuthorizationError(w, r, state.RedirectURI, state.OIDCState, oauthAuthorizationErrorAccessDenied, failureCallbackEmailVerificationUnavailable)
 		return
 	}
-	s.beginOTP(w, r, state, id, subject, email)
-}
-
-// verificationAccepted reports whether verification evidence satisfies the configured mode.
-func verificationAccepted(mode string, providerVerified, localVerified bool) bool {
-	return mode == "disabled" || localVerified || (mode == "provider" && providerVerified)
+	s.beginOTP(w, r, state, id, subject, address)
 }
 
 // complete issues an authorization code and redirects to the client.

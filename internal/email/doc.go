@@ -2,5 +2,5 @@
 // Copyright The Truster Authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Package email sends verification messages over SMTP.
+// Package email verifies email ownership and sends one-time codes over SMTP.
 package email

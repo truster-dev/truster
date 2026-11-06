@@ -207,8 +207,8 @@ func serve(ctx context.Context, output io.Writer, configPath string, debug, demo
 				break
 			}
 		}
-		needsEmailDelivery := hasEmailConnector || cfg.Email.VerificationMode == "provider" || cfg.Email.VerificationMode == "strict"
-		if needsEmailDelivery {
+		sendsEmail := cfg.SendsEmail()
+		if sendsEmail {
 			rawOTP, getErr := secretsProvider.GetSecret(ctx, cfg.Email.OTPSecretName)
 			if getErr != nil {
 				return getErr
@@ -235,7 +235,7 @@ func serve(ctx context.Context, output io.Writer, configPath string, debug, demo
 					return err
 				}
 			}
-			if needsEmailDelivery {
+			if sendsEmail {
 				smtpMailer := email.NewSMTPMailer(*cfg.Email.SMTP, smtpCredentials)
 				mailer = email.NewOTPMailer(smtpMailer, templateManager, cfg.Email.OTPTTL.Duration())
 			}

@@ -95,11 +95,13 @@ downstream `sub` and `email`, so the same email has the same downstream identity
 across connectors.
 
 Local verification is recorded for each connector identity and exact email. In
-`disabled` mode, the default, Truster accepts the chosen email and preserves the
-provider's `email_verified` assertion. In `provider` mode, a current verified
-assertion is accepted and an unverified assertion requires local verification.
-In `strict` mode, provider assertions are ignored and local verification is
-required once.
+`provider` mode, the default, a current verified assertion or prior local
+verification is accepted. Without either, sign-in requires an OTP when SMTP is
+configured and is denied otherwise. In `strict` mode, provider assertions are
+ignored and local verification is required once; SMTP is required. In `disabled`
+mode, Truster accepts the chosen email even when the provider marks it
+unverified. In every mode, the downstream `email_verified` claim is true when
+either provider or local verification exists for that identity and email.
 
 ## Security properties
 
@@ -260,7 +262,7 @@ An issued ID token has claims equivalent to:
 | `aud` | Downstream client ID that initiated authorization. |
 | `sub` | Normalized email; provider subjects are never exposed. |
 | `email` | The same normalized email identity used downstream. |
-| `email_verified` | Provider assertion in disabled mode; true after accepted provider or local verification in provider/strict modes. |
+| `email_verified` | True after accepted provider or local verification in provider/strict modes; in disabled mode, true if provider or local verification exists, otherwise false. |
 | `preferred_username` | Local part of the email address. |
 | `groups` | Sorted static groups resolved for the downstream client. |
 | `iat`, `exp` | Issue and expiry times; lifetimes are controlled independently by `access_token_ttl` and `id_token_ttl`. |

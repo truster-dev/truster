@@ -14,6 +14,7 @@ import (
 
 	"github.com/truster-dev/truster/v3/internal/authpolicy"
 	"github.com/truster-dev/truster/v3/internal/config"
+	"github.com/truster-dev/truster/v3/internal/email"
 	"github.com/truster-dev/truster/v3/internal/statedb"
 	"github.com/truster-dev/truster/v3/internal/tokens"
 	"github.com/truster-dev/truster/v3/internal/upstream"
@@ -129,6 +130,10 @@ func (s *Service) Exchange(ctx context.Context, req Request) (Result, *Failure) 
 		return Result{SID: grant.SID}, s.revoke(grant, "connector_provenance", now)
 	}
 	if cc.Type == "email" {
+		// A direct-email grant's verification can only have come from a local one-time code.
+		if !email.Verified(s.cfg.Email, false, grant.EmailVerified) {
+			return Result{SID: grant.SID}, s.revoke(grant, "email_unverified", now)
+		}
 		return s.direct(current, grant, expiry, effective, narrowed, groups, now)
 	}
 	return s.connector(ctx, current, grant, effective, narrowed, groups)
@@ -288,13 +293,9 @@ func (s *Service) connector(ctx context.Context, current statedb.RefreshMaterial
 		}
 	}
 	exists, local, verifyErr := s.store.CredentialVerified(grant.ConnectorID, grant.UpstreamSubject, grant.Email)
-	mode := "disabled"
-	if s.cfg.Email != nil {
-		mode = s.cfg.Email.VerificationMode
-	}
 	localVerified := exists && local
 	verified := providerVerified || localVerified
-	accepted := mode == "disabled" || localVerified || mode == "provider" && providerVerified
+	accepted := email.Verified(s.cfg.Email, providerVerified, localVerified)
 	if verifyErr != nil {
 		if started {
 			return Result{}, s.revoke(grant, "indeterminate_upstream_credential", time.Now().UTC())

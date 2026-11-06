@@ -346,7 +346,7 @@
           "email": {
             "properties": {
               "verification_mode": {
-                "enum": ["provider", "strict"]
+                "const": "strict"
               }
             },
             "required": ["verification_mode"]
@@ -359,6 +359,24 @@
           "email": {
             "required": ["otp_secret_name", "smtp"]
           }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["email"],
+        "properties": {
+          "email": {
+            "required": ["smtp"],
+            "properties": {
+              "verification_mode": { "enum": ["provider", "strict"] }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "email": { "required": ["otp_secret_name"] }
         }
       }
     }
@@ -626,8 +644,8 @@
         "verification_mode": {
           "type": "string",
           "enum": ["disabled", "provider", "strict"],
-          "default": "disabled",
-          "description": "Whether to trust provider verification, verify unverified provider emails, or always verify."
+          "default": "provider",
+          "description": "Provider accepts current provider or prior local verification; otherwise it requires an OTP when SMTP is configured or denies sign-in. Strict requires local verification and SMTP. Disabled accepts unverified emails."
         },
         "otp_secret_name": {
           "type": "string",

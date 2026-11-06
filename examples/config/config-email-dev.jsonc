@@ -25,7 +25,6 @@
   },
 
   "email": {
-    "verification_mode": "disabled",
     "otp_secret_name": "TRUSTER_OTP_SECRET",
     "otp_ttl": "5m",
     "smtp": {

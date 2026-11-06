@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/truster-dev/truster/v3/internal/authpolicy"
 	"github.com/truster-dev/truster/v3/internal/config"
@@ -263,6 +264,65 @@ func TestCallbackCompletionRechecksRemovedClient(t *testing.T) {
 	server.HandleCallback(callback, httptest.NewRequest(http.MethodGet, callbackURL, nil))
 	if callback.Code != http.StatusForbidden || resolver.resolveClientCalls != 2 || resolver.resolveUserCalls != 0 {
 		t.Fatalf("callback status=%d client_calls=%d user_calls=%d body=%s", callback.Code, resolver.resolveClientCalls, resolver.resolveUserCalls, callback.Body.String())
+	}
+}
+
+// TestCallbackEnforcesEmailVerification verifies unverified upstream emails cannot obtain a code by default.
+func TestCallbackEnforcesEmailVerification(t *testing.T) {
+	tests := []struct {
+		name             string
+		email            *config.EmailConfig
+		mailer           bool
+		providerVerified bool
+		localVerified    bool
+		want             string
+	}{
+		{name: "omitted config accepts verified email without SMTP", providerVerified: true, want: "code"},
+		{name: "omitted config rejects unverified email without SMTP", want: "access_denied"},
+		{name: "unset mode rejects unverified email without SMTP", email: &config.EmailConfig{}, want: "access_denied"},
+		{name: "provider accepts prior local verification", localVerified: true, want: "code"},
+		{name: "provider sends OTP when SMTP is configured", email: &config.EmailConfig{OTPTTL: config.Duration(5 * time.Minute)}, mailer: true, want: "otp"},
+		{name: "disabled accepts unverified email", email: &config.EmailConfig{VerificationMode: "disabled"}, want: "code"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server, captures := authorizeServer(t, map[string]config.ConnectorConfig{"google": {Type: "google", DisplayName: "Google"}})
+			server.config.Email = tt.email
+			if tt.mailer {
+				server.mailer = fakeMailer{}
+			}
+			if tt.localVerified {
+				if err := server.store.SaveCredential("google", "upstream-user", "admin@example.com", true, time.Now()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			captures["google"].identity = upstream.Identity{Subject: "upstream-user", Emails: []upstream.Email{{Address: "admin@example.com", Verified: tt.providerVerified}}}
+			authorize := httptest.NewRecorder()
+			server.HandleAuthorize(authorize, authorizationRequest())
+			if authorize.Code != http.StatusFound {
+				t.Fatalf("authorize status = %d: %s", authorize.Code, authorize.Body.String())
+			}
+			callback := httptest.NewRecorder()
+			server.HandleCallback(callback, httptest.NewRequest(http.MethodGet, "/callback/google?code=upstream-code&state="+url.QueryEscape(captures["google"].state), nil))
+			if tt.want == "otp" {
+				if callback.Code != http.StatusOK || !strings.Contains(callback.Body.String(), "Verify email") {
+					t.Fatalf("callback = %d %q, want OTP page", callback.Code, callback.Body.String())
+				}
+				return
+			}
+			location, err := url.Parse(callback.Header().Get("Location"))
+			if callback.Code != http.StatusFound || err != nil {
+				t.Fatalf("callback = %d %q, error = %v", callback.Code, callback.Body.String(), err)
+			}
+			query := location.Query()
+			got := query.Get("error")
+			if query.Get("code") != "" {
+				got = "code"
+			}
+			if got != tt.want {
+				t.Fatalf("callback redirect query = %v, want %s", query, tt.want)
+			}
+		})
 	}
 }
 

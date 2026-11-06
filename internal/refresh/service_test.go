@@ -220,15 +220,21 @@ func newTestFixture(t *testing.T, connectors map[string]upstream.Connector) *tes
 	return &testFixture{service: NewService(cfg, store, signer, connectors, logger, authpolicy.NewResolver(cfg, nil)), store: store, signer: signer, cfg: cfg}
 }
 
-// createGrant creates one refresh family and encrypts an optional upstream credential.
+// createGrant creates one verified refresh family and encrypts an optional upstream credential.
 func (f *testFixture) createGrant(t *testing.T, sid, connectorID string, credential *upstream.Credential) statedb.RefreshMaterial {
+	t.Helper()
+	return f.createGrantVerified(t, sid, connectorID, credential, true)
+}
+
+// createGrantVerified creates one refresh family with the given stored email verification.
+func (f *testFixture) createGrantVerified(t *testing.T, sid, connectorID string, credential *upstream.Credential, emailVerified bool) statedb.RefreshMaterial {
 	t.Helper()
 	now := time.Now().UTC()
 	material, err := statedb.GenerateRefreshMaterial()
 	if err != nil {
 		t.Fatal(err)
 	}
-	grant := statedb.RefreshGrant{SID: sid, ClientID: "client", Email: "user@example.com", Scopes: "openid email profile", ConnectorID: connectorID, UpstreamSubject: "user@example.com", Mode: "session", AuthTime: now.Add(-time.Hour), IdleTTL: time.Hour, AbsoluteExpiry: now.Add(4 * time.Hour)}
+	grant := statedb.RefreshGrant{SID: sid, ClientID: "client", Email: "user@example.com", EmailVerified: emailVerified, Scopes: "openid email profile", ConnectorID: connectorID, UpstreamSubject: "user@example.com", Mode: "session", AuthTime: now.Add(-time.Hour), IdleTTL: time.Hour, AbsoluteExpiry: now.Add(4 * time.Hour)}
 	var nonce, ciphertext []byte
 	if credential != nil {
 		grant.UpstreamSubject = "subject"
@@ -268,6 +274,49 @@ func TestDirectExchangeRotatesAndNarrows(t *testing.T) {
 	}
 	if _, _, err = fixture.store.PrepareRefresh(current, "client", time.Now().UTC()); !errors.Is(err, statedb.ErrRefreshReplay) {
 		t.Fatalf("old token = %v, want replay", err)
+	}
+}
+
+// TestRefreshEnforcesEmailVerification verifies refresh cannot outlive the verification policy.
+func TestRefreshEnforcesEmailVerification(t *testing.T) {
+	unverified := upstream.Identity{Subject: "subject", Emails: []upstream.Email{{Address: "user@example.com", Verified: false}}}
+	credential := &upstream.Credential{AccessToken: "access", RefreshToken: "refresh", AccessExpiry: time.Now().Add(time.Hour)}
+	tests := []struct {
+		name        string
+		email       *config.EmailConfig
+		connectorID string
+		want        bool
+	}{
+		{"omitted email config rejects unverified direct grant", nil, "email", false},
+		{"unset mode rejects unverified direct grant", &config.EmailConfig{}, "email", false},
+		{"strict rejects unverified direct grant", &config.EmailConfig{VerificationMode: "strict"}, "email", false},
+		{"disabled keeps unverified direct grant", &config.EmailConfig{VerificationMode: "disabled"}, "email", true},
+		{"omitted email config rejects unverified upstream", nil, "provider", false},
+		{"disabled keeps unverified upstream", &config.EmailConfig{VerificationMode: "disabled"}, "provider", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fixture := newTestFixture(t, map[string]upstream.Connector{"provider": &testConnector{identity: unverified}})
+			fixture.cfg.Email = tt.email
+			var upstreamCredential *upstream.Credential
+			if tt.connectorID == "provider" {
+				upstreamCredential = credential
+			}
+			current := fixture.createGrantVerified(t, "unverified-sid", tt.connectorID, upstreamCredential, false)
+			_, exchangeErr := fixture.service.Exchange(context.Background(), Request{Token: current.Token, ClientID: "client"})
+			if tt.want {
+				if exchangeErr != nil {
+					t.Fatalf("refresh rejected: %v", exchangeErr)
+				}
+				return
+			}
+			if exchangeErr == nil || exchangeErr.Code != InvalidGrant {
+				t.Fatalf("refresh error = %v, want invalid_grant", exchangeErr)
+			}
+			if _, _, err := fixture.store.PrepareRefresh(current, "client", time.Now().UTC()); !errors.Is(err, statedb.ErrInvalidGrant) {
+				t.Fatalf("unverified grant remained usable: %v", err)
+			}
+		})
 	}
 }
 

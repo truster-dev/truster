@@ -79,10 +79,8 @@ func Parse(data []byte) (*Config, error) {
 	if override := os.Getenv("TRUSTER_TEMPLATES_DIR"); override != "" {
 		cfg.TemplatesDir = override
 	}
-	if cfg.Email != nil && cfg.Email.VerificationMode == "" {
-		cfg.Email.VerificationMode = "disabled"
-	}
 	if cfg.Email != nil {
+		cfg.Email.VerificationMode = cfg.Email.VerificationMode.Resolved()
 		applyDurationDefault(&cfg.Email.OTPTTL, 5*time.Minute)
 	}
 	for id, connector := range cfg.UserLoginConnectors {
@@ -627,18 +625,19 @@ func validate(cfg *Config) error {
 			return fmt.Errorf("email configuration is required when an email connector is configured")
 		}
 	} else {
-		if cfg.Email.VerificationMode != "disabled" && cfg.Email.VerificationMode != "provider" && cfg.Email.VerificationMode != "strict" {
+		mode := cfg.Email.VerificationMode.Resolved()
+		if mode != VerificationDisabled && mode != VerificationProvider && mode != VerificationStrict {
 			return fmt.Errorf("email.verification_mode must be disabled, provider, or strict")
 		}
-		needsEmailDelivery := hasEmailConnector || cfg.Email.VerificationMode == "provider" || cfg.Email.VerificationMode == "strict"
-		if needsEmailDelivery && cfg.Email.OTPSecretName == "" {
-			return fmt.Errorf("email.otp_secret_name is required when email verification can occur")
-		}
-		if needsEmailDelivery && cfg.Email.SMTP == nil {
+		if (hasEmailConnector || mode == VerificationStrict) && cfg.Email.SMTP == nil {
 			return fmt.Errorf("complete email.smtp configuration is required")
 		}
+		sendsEmail := cfg.SendsEmail()
+		if sendsEmail && cfg.Email.OTPSecretName == "" {
+			return fmt.Errorf("email.otp_secret_name is required when email verification can occur")
+		}
 		otpTTL := cfg.Email.OTPTTL.Duration()
-		if needsEmailDelivery && (otpTTL < time.Minute || otpTTL > 10*time.Minute || otpTTL%time.Minute != 0) {
+		if sendsEmail && (otpTTL < time.Minute || otpTTL > 10*time.Minute || otpTTL%time.Minute != 0) {
 			return fmt.Errorf("email.otp_ttl must be a whole number of minutes from 1m through 10m")
 		}
 		if cfg.Email.SMTP != nil {

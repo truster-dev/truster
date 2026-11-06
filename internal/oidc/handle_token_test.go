@@ -544,7 +544,7 @@ func TestHandleTokenRotatesDPoPBoundDirectRefresh(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		grant := statedb.RefreshGrant{SID: sid, ClientID: "client", Email: "user@example.com", Scopes: "openid", ConnectorID: "provider", Mode: "session", AuthTime: now, IdleTTL: time.Hour, AbsoluteExpiry: now.Add(3 * time.Hour), DPoPJKT: key.jkt}
+		grant := statedb.RefreshGrant{SID: sid, ClientID: "client", Email: "user@example.com", EmailVerified: true, Scopes: "openid", ConnectorID: "provider", Mode: "session", AuthTime: now, IdleTTL: time.Hour, AbsoluteExpiry: now.Add(3 * time.Hour), DPoPJKT: key.jkt}
 		if err = store.CreateRefreshGrant(grant, material, nil, nil, now); err != nil {
 			t.Fatal(err)
 		}
