@@ -44,6 +44,8 @@ for provider in aws google; do
   mkdir -p "$output_root/$provider"
   cp -RL "$repo_root/deploy/tf/$provider/." "$output_root/$provider/"
   cp "$repo_root/deploy/tf/.gitignore" "$output_root/$provider/.gitignore"
+  mkdir -p "$output_root/$provider/.github"
+  cp "$repo_root/deploy/tf/CODEOWNERS" "$output_root/$provider/.github/CODEOWNERS"
   cp "$repo_root/LICENSE" "$output_root/$provider/LICENSE"
   cat > "$output_root/$provider/GENERATED.md" <<EOF
 # Generated OpenTofu/Terraform module

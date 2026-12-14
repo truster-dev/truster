@@ -1,0 +1,7 @@
+# Truster <https://truster.dev>
+# Copyright The Truster Authors
+# SPDX-License-Identifier: Apache-2.0
+
+# Copied to .github/CODEOWNERS in each generated module repository.
+# Every change needs a maintainer's review
+* @truster-dev/maintainers
