@@ -39,6 +39,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4.2.2
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@v6.5.0
@@ -80,7 +82,7 @@ jobs:
             -v "$RUNNER_TEMP/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro" \
             -v "$RUNNER_TEMP/pgbouncer-userlist.txt:/etc/pgbouncer/userlist.txt:ro" \
             ghcr.io/cloudnative-pg/pgbouncer@sha256:fd6ce6214390a2ff90bde014c6e5bfa64c99fcca6b0bdd53a63be4865ee5b5ac
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             docker exec truster-ci-pgbouncer pg_isready -h 127.0.0.1 -p 6432 -U truster_test -d truster_test && exit 0
             sleep 1
           done
@@ -105,11 +107,12 @@ jobs:
 
   tf-modules:
     name: Validate TF modules
-    uses: ./.github/workflows/release-tf.yml
+    uses: ./.github/workflows/release-tf.yml # zizmor: ignore[self-repository]
     with:
       publish: false
       preflight: ${{ github.event_name == 'push' }}
-    secrets: inherit
+    secrets:
+      TF_SYNC_APP_KEY: ${{ secrets.TF_SYNC_APP_KEY }}
 
   e2e:
     name: End-to-end test
@@ -123,6 +126,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4.2.2
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@v6.5.0
@@ -150,3 +155,15 @@ jobs:
         env:
           CONTAINER_CMD: docker
           E2E_HEADLESS: "true"
+
+  # Fails if actions.lock is missing an action, or a locked commit can't be
+  # verified upstream
+  verify_actions_lock:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          persist-credentials: false
+
+      - uses: github/gh-actions-lock@verify/v0.5.1

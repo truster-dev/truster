@@ -15,6 +15,10 @@ on:
         description: Verify that the sync app can access distribution repositories
         type: boolean
         default: false
+    secrets:
+      TF_SYNC_APP_KEY:
+        description: Private key for the GitHub App that publishes the module repositories
+        required: false
 
 permissions:
   contents: read

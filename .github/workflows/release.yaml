@@ -206,8 +206,9 @@ jobs:
   tf-modules:
     name: Publish changed TF modules
     needs: release
-    uses: ./.github/workflows/release-tf.yml
-    secrets: inherit
+    uses: ./.github/workflows/release-tf.yml # zizmor: ignore[self-repository]
+    secrets:
+      TF_SYNC_APP_KEY: ${{ secrets.TF_SYNC_APP_KEY }}
 
   publish:
     name: Publish attested release
