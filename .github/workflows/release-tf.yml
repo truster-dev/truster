@@ -51,7 +51,7 @@ jobs:
           tofu_version: 1.10.6
 
       - name: Set up Terraform
-        uses: hashicorp/setup-terraform@v3.1.2
+        uses: hashicorp/setup-terraform@v4.0.1
         with:
           terraform_version: 1.12.2
 
