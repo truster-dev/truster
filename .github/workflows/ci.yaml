@@ -98,7 +98,7 @@ jobs:
           TRUSTER_POLICY_TEST_PGBOUNCER_DB_URL: postgresql://truster_test:truster_test@localhost:6432/truster_test?sslmode=disable
 
       - name: Upload coverage
-        uses: codecov/codecov-action@v5.5.5
+        uses: codecov/codecov-action@v7.1.1
         with:
           files: ./coverage.out
 
