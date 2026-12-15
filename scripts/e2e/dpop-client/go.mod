@@ -8,6 +8,6 @@ go 1.26.2
 
 require (
 	github.com/AxisCommunications/go-dpop v1.1.2
-	github.com/go-jose/go-jose/v4 v4.1.4
-	github.com/golang-jwt/jwt/v5 v5.2.2
+	github.com/go-jose/go-jose/v4 v4.1.9
+	github.com/golang-jwt/jwt/v5 v5.4.0
 )
