@@ -51,10 +51,8 @@ setup: ## Verify required tools and install git hooks
 	@echo "All required tools are installed."
 	@echo "Installing git hooks..."
 	@mkdir -p .git/hooks
-	@cp scripts/git-hooks/pre-commit .git/hooks/pre-commit
-	@chmod +x .git/hooks/pre-commit
-	@cp scripts/git-hooks/commit-msg .git/hooks/commit-msg
-	@chmod +x .git/hooks/commit-msg
+	@ln -sf ../../scripts/git-hooks/pre-commit .git/hooks/pre-commit
+	@ln -sf ../../scripts/git-hooks/commit-msg .git/hooks/commit-msg
 	@echo "Setup complete. Git hooks installed."
 
 schemas: ## Generate committed schemas
