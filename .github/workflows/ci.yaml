@@ -20,7 +20,6 @@ concurrency:
 
 jobs:
   ci:
-    name: Build and test
     runs-on: ubuntu-24.04
     services:
       postgres:
@@ -106,7 +105,6 @@ jobs:
         run: make build
 
   tf-modules:
-    name: Validate TF modules
     uses: ./.github/workflows/release-tf.yml # zizmor: ignore[self-repository]
     with:
       publish: false
@@ -115,7 +113,6 @@ jobs:
       TF_SYNC_APP_KEY: ${{ secrets.TF_SYNC_APP_KEY }}
 
   e2e:
-    name: End-to-end test
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
