@@ -5,7 +5,7 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/ci.yaml':
         - 'actions/checkout@v4.2.2'
-        - 'actions/setup-go@v6.5.0'
+        - 'actions/setup-go@v7.1.0'
         - 'azure/setup-helm@v4.3.1'
         - 'codecov/codecov-action@v5.5.5'
         - 'github/gh-actions-lock@verify/v0.5.1'
@@ -18,7 +18,7 @@ workflows:
         - 'actions/attest-build-provenance@v3.2.0'
         - 'actions/checkout@v4.2.2'
         - 'actions/github-script@v8.0.0'
-        - 'actions/setup-go@v6.5.0'
+        - 'actions/setup-go@v7.1.0'
         - 'azure/setup-helm@v4.3.1'
         - 'docker/login-action@v3.7.0'
         - 'goreleaser/goreleaser-action@v6.4.0'
@@ -75,9 +75,9 @@ dependencies:
         commit: 'sha1-ed597411d8f924073f98dfc5c65a23a2325f34cd'
         owner_id: 44036562
         repo_id: 205262760
-    'actions/setup-go@v6.5.0':
-        ref: 'v6.5.0'
-        commit: 'sha1-924ae3a1cded613372ab5595356fb5720e22ba16'
+    'actions/setup-go@v7.1.0':
+        ref: 'v7.1.0'
+        commit: 'sha1-d8cbb8045d7f43706b9177cceb36c1f91a6644d5'
         owner_id: 44036562
         repo_id: 192624594
     'azure/setup-helm@v4.3.1':
