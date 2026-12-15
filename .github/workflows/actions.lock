@@ -12,7 +12,7 @@ workflows:
     '.github/workflows/release-tf.yml':
         - 'actions/checkout@v4.2.2'
         - 'actions/create-github-app-token@v2.1.4'
-        - 'hashicorp/setup-terraform@v3.1.2'
+        - 'hashicorp/setup-terraform@v4.0.1'
         - 'opentofu/setup-opentofu@v1.0.6'
     '.github/workflows/release.yaml':
         - 'actions/attest-build-provenance@v3.2.0'
@@ -107,9 +107,9 @@ dependencies:
         commit: 'sha1-e435ccd777264be153ace6237001ef4d979d3a7a'
         owner_id: 24697112
         repo_id: 209873006
-    'hashicorp/setup-terraform@v3.1.2':
-        ref: 'v3.1.2'
-        commit: 'sha1-b9cd54a3c349d3f38e8881555d616ced269862dd'
+    'hashicorp/setup-terraform@v4.0.1':
+        ref: 'v4.0.1'
+        commit: 'sha1-dfe3c3f87815947d99a8997f908cb6525fc44e9e'
         owner_id: 761456
         repo_id: 258271226
     'opentofu/setup-opentofu@v1.0.6':
