@@ -4,19 +4,19 @@
 version: 'v0.0.3'
 workflows:
     '.github/workflows/ci.yaml':
-        - 'actions/checkout@v4.2.2'
+        - 'actions/checkout@v7.0.1'
         - 'actions/setup-go@v7.1.0'
         - 'azure/setup-helm@v4.3.1'
         - 'codecov/codecov-action@v7.1.1'
         - 'github/gh-actions-lock@verify/v0.5.1'
     '.github/workflows/release-tf.yml':
-        - 'actions/checkout@v4.2.2'
+        - 'actions/checkout@v7.0.1'
         - 'actions/create-github-app-token@v2.1.4'
         - 'hashicorp/setup-terraform@v4.0.1'
         - 'opentofu/setup-opentofu@v1.0.6'
     '.github/workflows/release.yaml':
         - 'actions/attest-build-provenance@v3.2.0'
-        - 'actions/checkout@v4.2.2'
+        - 'actions/checkout@v7.0.1'
         - 'actions/github-script@v8.0.0'
         - 'actions/setup-go@v7.1.0'
         - 'azure/setup-helm@v4.3.1'
@@ -45,9 +45,9 @@ dependencies:
         commit: 'sha1-e59cbc1ad1ac2d59339667419eb8cdde6eb61e3d'
         owner_id: 44036562
         repo_id: 760701061
-    'actions/checkout@v4.2.2':
-        ref: 'v4.2.2'
-        commit: 'sha1-11bd71901bbe5b1630ceea73d27597364c9af683'
+    'actions/checkout@v7.0.1':
+        ref: 'v7.0.1'
+        commit: 'sha1-3d3c42e5aac5ba805825da76410c181273ba90b1'
         owner_id: 44036562
         repo_id: 197814629
     'actions/create-github-app-token@v1.12.0':
