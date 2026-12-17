@@ -10,10 +10,7 @@ on:
       - 'v*'
 
 permissions:
-  attestations: write
-  contents: write
-  id-token: write
-  packages: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -22,10 +19,16 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-24.04
+    permissions:
+      attestations: write
+      contents: write
+      id-token: write
+      packages: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Validate semantic version tag
@@ -48,6 +51,8 @@ jobs:
         uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
+          # A poisoned cache from another branch must not reach a release
+          cache: false
 
       - name: Install ARM64 cross-compiler
         run: |
@@ -104,9 +109,9 @@ jobs:
             tags="$tags ghcr.io/truster-dev/truster:latest"
           fi
           build_args=(
-            "BUILD_VERSION=${{ github.ref_name }}"
+            "BUILD_VERSION=$GITHUB_REF_NAME"
             "BUILD_DATE=$BUILD_DATE"
-            "COMMIT_HASH=${{ github.sha }}"
+            "COMMIT_HASH=$GITHUB_SHA"
             "COMMIT_DATE=$COMMIT_DATE"
             "COMMIT_BRANCH=unknown"
           )
@@ -145,7 +150,7 @@ jobs:
             syft "registry:$subject" --output "spdx-json=$sbom"
             cosign attest --yes --type spdxjson --predicate "$sbom" "$subject"
           done
-          gh release upload "${{ github.ref_name }}" --clobber dist/image-sboms/*.spdx.json
+          gh release upload "$GITHUB_REF_NAME" --clobber dist/image-sboms/*.spdx.json
 
       - name: Sign container image
         env:
@@ -177,7 +182,7 @@ jobs:
             --app-version "$VERSION" \
             --destination dist/charts
           echo "$GH_TOKEN" | helm registry login ghcr.io \
-            --username "${{ github.actor }}" \
+            --username "$GITHUB_ACTOR" \
             --password-stdin
           helm push "dist/charts/truster-${VERSION}.tgz" \
             oci://ghcr.io/truster-dev/charts
@@ -187,7 +192,7 @@ jobs:
           cosign sign-blob --yes \
             --bundle "dist/charts/truster-${VERSION}.tgz.bundle" \
             "dist/charts/truster-${VERSION}.tgz"
-          gh release upload "${{ github.ref_name }}" --clobber \
+          gh release upload "$GITHUB_REF_NAME" --clobber \
             "dist/charts/truster-${VERSION}.tgz" \
             "dist/charts/truster-${VERSION}.tgz.bundle" \
             "dist/charts/truster-${VERSION}.spdx.json"
@@ -207,6 +212,8 @@ jobs:
     name: Publish changed TF modules
     needs: release
     uses: ./.github/workflows/release-tf.yml # zizmor: ignore[self-repository]
+    permissions:
+      contents: read
     secrets:
       TF_SYNC_APP_KEY: ${{ secrets.TF_SYNC_APP_KEY }}
 
@@ -214,6 +221,9 @@ jobs:
     name: Publish attested release
     needs: [release, tf-modules]
     runs-on: ubuntu-24.04
+    permissions:
+      # Publishes the draft release
+      contents: write
     steps:
       - name: Publish attested release
         uses: actions/github-script@v8.0.0

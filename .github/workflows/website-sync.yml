@@ -12,6 +12,9 @@ on:
       - 'schema/**'
   workflow_dispatch: {}
 
+# The job authenticates with a GitHub App token, not GITHUB_TOKEN.
+permissions: {}
+
 jobs:
   trigger:
     name: Trigger Website Deployment
@@ -25,6 +28,8 @@ jobs:
           private-key: ${{ secrets.WEBSITE_SYNC_APP_KEY }}
           owner: truster-dev
           repositories: website
+          # Dispatching a workflow needs only this
+          permission-actions: write
 
       - name: Trigger website deploy workflow
         uses: actions/github-script@v7.1.0
