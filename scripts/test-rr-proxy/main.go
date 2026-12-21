@@ -32,11 +32,12 @@ func main() {
 		targets = append(targets, target)
 	}
 	var next atomic.Uint64
-	proxy := &httputil.ReverseProxy{Director: func(request *http.Request) {
+	proxy := &httputil.ReverseProxy{Rewrite: func(request *httputil.ProxyRequest) {
 		target := targets[(next.Add(1)-1)%uint64(len(targets))]
-		request.URL.Scheme = target.Scheme
-		request.URL.Host = target.Host
-		request.Host = target.Host
+		request.Out.URL.Scheme = target.Scheme
+		request.Out.URL.Host = target.Host
+		request.Out.Host = target.Host
+		request.SetXForwarded()
 	}}
 	log.Fatal(http.ListenAndServe(*listenAddress, proxy))
 }
