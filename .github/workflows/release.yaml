@@ -158,7 +158,7 @@ jobs:
         run: cosign sign --yes "ghcr.io/truster-dev/truster@${IMAGE_DIGEST}"
 
       - name: Attest container image
-        uses: actions/attest-build-provenance@v3.2.0
+        uses: actions/attest-build-provenance@v4.2.2
         with:
           subject-name: ghcr.io/truster-dev/truster
           subject-digest: ${{ steps.image.outputs.digest }}
@@ -199,12 +199,12 @@ jobs:
           echo "archive=dist/charts/truster-${VERSION}.tgz" >> "$GITHUB_OUTPUT"
 
       - name: Attest release artifacts
-        uses: actions/attest-build-provenance@v3.2.0
+        uses: actions/attest-build-provenance@v4.2.2
         with:
           subject-checksums: dist/truster_${{ steps.version.outputs.version }}_checksums.txt
 
       - name: Attest Helm chart
-        uses: actions/attest-build-provenance@v3.2.0
+        uses: actions/attest-build-provenance@v4.2.2
         with:
           subject-path: ${{ steps.chart.outputs.archive }}
 
