@@ -88,10 +88,11 @@ func newTrustPolicyResolver(ctx context.Context, cfg *config.Config) (*authpolic
 	if cfg.PolicyDatabase == nil {
 		return authpolicy.NewResolver(cfg, nil), func() {}, nil
 	}
-	provider, err := secrets.NewProvider(ctx, cfg.Secrets)
+	provider, cleanup, err := secrets.NewProvider(ctx, cfg.Secrets)
 	if err != nil {
 		return nil, func() {}, fmt.Errorf("initialize policy secrets provider")
 	}
+	defer cleanup()
 	connectionString, err := provider.GetSecret(ctx, cfg.PolicyDatabase.ConnectionStringSecret)
 	if err != nil {
 		return nil, func() {}, fmt.Errorf("load policy database connection string")

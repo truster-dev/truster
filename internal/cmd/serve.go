@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
 
@@ -109,12 +110,16 @@ func serve(ctx context.Context, output io.Writer, configPath string, debug, demo
 	}
 
 	// Set up the configured secrets provider.
+	closeSecrets := func() {}
 	if !demo {
-		secretsProvider, err = secrets.NewProvider(ctx, cfg.Secrets)
+		secretsProvider, closeSecrets, err = secrets.NewProvider(ctx, cfg.Secrets)
 		if err != nil {
 			logger.Error("failed to create secrets provider", "error", err)
 			return err
 		}
+		// Release startup resources before serving, or on any earlier error.
+		closeSecrets = sync.OnceFunc(closeSecrets)
+		defer closeSecrets()
 	}
 
 	// Set up the optional policy database.
@@ -290,6 +295,8 @@ func serve(ctx context.Context, output io.Writer, configPath string, debug, demo
 			logger.Error("failed to close storage", "error", closeErr)
 		}
 	}()
+
+	closeSecrets()
 
 	// Set up the authorization code manager.
 	authCodeManager, err := oidc.NewAuthCodeManager(store)

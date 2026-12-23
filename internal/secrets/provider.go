@@ -9,6 +9,12 @@ import (
 	"encoding/json"
 	"fmt"
 
+	adapters "github.com/podplane/adapters/secrets"
+	"github.com/podplane/adapters/secrets/awsparameterstore"
+	"github.com/podplane/adapters/secrets/awssecretsmanager"
+	"github.com/podplane/adapters/secrets/azurekeyvault"
+	"github.com/podplane/adapters/secrets/googlesecretmanager"
+
 	"github.com/truster-dev/truster/v3/internal/config"
 )
 
@@ -23,26 +29,71 @@ type OAuthCredentials struct {
 	ClientSecret string `json:"client_secret"`
 }
 
-// NewProvider creates a new secrets provider based on the configuration.
-// It supports AWS Secrets Manager, AWS Systems Manager Parameter Store,
-// Google Secret Manager, Azure Key Vault, files, and environment variables.
-func NewProvider(ctx context.Context, cfg config.SecretsConfig) (Provider, error) {
+// NewProvider returns a provider and a cleanup function to call after startup reads.
+func NewProvider(ctx context.Context, cfg config.SecretsConfig) (Provider, func(), error) {
+	cleanup := func() {}
+	var p cloudProvider
+	var err error
 	switch cfg.Provider {
 	case "aws-secrets-manager":
-		return NewAWSSecretsManagerProvider(ctx, cfg.AWSRegion)
+		p.store, err = awssecretsmanager.New(ctx, awssecretsmanager.Config{Region: cfg.AWSRegion})
 	case "aws-parameter-store":
-		return NewAWSParameterStoreProvider(ctx, cfg.AWSRegion)
+		p.store, err = awsparameterstore.New(ctx, awsparameterstore.Config{Region: cfg.AWSRegion})
+		p.split = awsparameterstore.SplitReference
 	case "google-secret-manager":
-		return NewGoogleSecretManagerProvider(ctx)
+		store, err := googlesecretmanager.New(ctx, googlesecretmanager.Config{})
+		if err != nil {
+			return nil, nil, err
+		}
+		p.store = store
+		p.split = googlesecretmanager.SplitReference
+		cleanup = func() { _ = store.Close() }
 	case "azure":
-		return NewAzureProvider(ctx, cfg.AzureKeyVaultURL)
+		p.store, err = azurekeyvault.New(ctx, azurekeyvault.Config{VaultURL: cfg.AzureKeyVaultURL})
+		p.split = azurekeyvault.SplitReference
 	case "env":
-		return NewEnvProvider(cfg), nil
+		return NewEnvProvider(cfg), cleanup, nil
 	case "file":
-		return NewFileProvider(cfg.FileDirectory)
+		file, err := NewFileProvider(cfg.FileDirectory)
+		if err != nil {
+			return nil, nil, err
+		}
+		return file, func() { _ = file.root.Close() }, nil
 	default:
-		return nil, fmt.Errorf("unsupported secrets provider: %s", cfg.Provider)
+		return nil, nil, fmt.Errorf("unsupported secrets provider: %s", cfg.Provider)
 	}
+	if err != nil {
+		return nil, nil, err
+	}
+	return p, cleanup, nil
+}
+
+// cloudProvider reads the version selected by a configured secret reference.
+type cloudProvider struct {
+	store adapters.Store
+	split func(ref string) (name, version string, err error)
+}
+
+// GetSecret preserves the provider's value, including whitespace in PEM files.
+func (p cloudProvider) GetSecret(ctx context.Context, name string) (string, error) {
+	var version string
+	var err error
+	if p.split != nil {
+		name, version, err = p.split(name)
+		if err != nil {
+			return "", fmt.Errorf("parse secret reference: %w", err)
+		}
+	}
+	var secret adapters.Secret
+	if version == "" {
+		secret, err = p.store.Get(ctx, name)
+	} else {
+		secret, err = p.store.GetVersion(ctx, name, version)
+	}
+	if err != nil {
+		return "", fmt.Errorf("read secret %q: %w", name, err)
+	}
+	return string(secret.Value), nil
 }
 
 // ParseOAuthCredentials parses a JSON secret value into OAuth credentials.

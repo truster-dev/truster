@@ -247,11 +247,20 @@ Truster derives purpose-specific keys from this master with HKDF-SHA256 and
 versioned, domain-separated labels. The signing key and OTP secret remain
 separate because they have different purposes and rotation requirements.
 
-Both AWS providers accept `aws_region`; otherwise the standard AWS SDK region
-resolution is used. `aws-parameter-store` requests parameter decryption, so it
-supports both `String` and KMS-backed `SecureString` parameters. Azure requires
-`azure_keyvault_url`. The AWS principal used for Parameter Store needs
-`ssm:GetParameter` and, for a customer-managed KMS key, `kms:Decrypt`.
+Cloud providers accept the following references in any secret name field:
+
+| Provider | Secret reference |
+|---|---|
+| `aws-secrets-manager` | A name or full secret ARN, including the six-character suffix. |
+| `aws-parameter-store` | A name or full parameter ARN, optionally followed by a version or label, such as `/truster/signing:7` or `/truster/signing:stable`. |
+| `google-secret-manager` | A global secret path such as `projects/my-project/secrets/signing/versions/latest`. Replace `latest` with a version number or alias to select a specific version. |
+| `azure` | A name in the required `azure_keyvault_url` vault, or a full Key Vault secret URL with an optional version. |
+
+Both AWS providers use the region in a full ARN. For names, they use
+`aws_region` or the standard AWS SDK region if omitted. Parameter Store requests
+decryption for both `String` and KMS-backed `SecureString` parameters. The AWS
+principal needs `ssm:GetParameter` and, for a customer-managed KMS key,
+`kms:Decrypt`.
 
 ## User login connectors
 

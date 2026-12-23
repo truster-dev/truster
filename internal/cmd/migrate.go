@@ -37,10 +37,11 @@ func newMigrateCmd() *cobra.Command {
 			}
 			return store.Close()
 		}
-		provider, err := secrets.NewProvider(command.Context(), cfg.Secrets)
+		provider, cleanup, err := secrets.NewProvider(command.Context(), cfg.Secrets)
 		if err != nil {
 			return fmt.Errorf("create secrets provider: %w", err)
 		}
+		defer cleanup()
 		secretName := ""
 		if cfg.StateDatabase.Migrations != nil {
 			secretName = cfg.StateDatabase.Migrations.ConnectionStringSecret
