@@ -6,7 +6,7 @@ workflows:
     '.github/workflows/ci.yaml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-go@v7.1.0'
-        - 'azure/setup-helm@v4.3.1'
+        - 'azure/setup-helm@v5.1.0'
         - 'codecov/codecov-action@v7.1.1'
         - 'github/gh-actions-lock@verify/v0.5.1'
     '.github/workflows/release-tf.yml':
@@ -19,8 +19,8 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/github-script@v9.0.0'
         - 'actions/setup-go@v7.1.0'
-        - 'azure/setup-helm@v4.3.1'
-        - 'docker/login-action@v3.7.0'
+        - 'azure/setup-helm@v5.1.0'
+        - 'docker/login-action@v4.8.0'
         - 'goreleaser/goreleaser-action@v7.3.0'
         - 'sigstore/cosign-installer@v4.1.4'
     '.github/workflows/website-sync.yml':
@@ -64,9 +64,9 @@ dependencies:
         commit: 'sha1-d8cbb8045d7f43706b9177cceb36c1f91a6644d5'
         owner_id: 44036562
         repo_id: 192624594
-    'azure/setup-helm@v4.3.1':
-        ref: 'v4.3.1'
-        commit: 'sha1-1a275c3b69536ee54be43f2070a358922e12c8d4'
+    'azure/setup-helm@v5.1.0':
+        ref: 'v5.1.0'
+        commit: 'sha1-2f5e7bc67f1f9972ab16657bb795f36d8f04de0e'
         owner_id: 6844498
         repo_id: 210310251
     'codecov/codecov-action@v7.1.1':
@@ -76,9 +76,9 @@ dependencies:
         repo_id: 200299178
         uses:
             - 'actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd'
-    'docker/login-action@v3.7.0':
-        ref: 'v3.7.0'
-        commit: 'sha1-c94ce9fb468520275223c153574b00df6fe4bcc9'
+    'docker/login-action@v4.8.0':
+        ref: 'v4.8.0'
+        commit: 'sha1-8aa5831fb8d48d8f76594c7ddde61ae58019f550'
         owner_id: 5429470
         repo_id: 287743349
     'github/gh-actions-lock@verify/v0.5.1':
