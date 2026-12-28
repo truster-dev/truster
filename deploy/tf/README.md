@@ -37,8 +37,9 @@ variable `TF_SYNC_APP_ID`, and store its private key in the repository secret
 
 For each provider independently, the workflow compares generated output with
 the distribution repository's `main` branch. An unchanged module is skipped. A
-changed module is committed to `main` and receives the same tag as the Truster
-release; its branch and tag are pushed atomically. Before either repository
-is changed, every changed module is checked for a conflicting tag. Module tags
-therefore record the Truster release that published that module revision
-without creating new versions for unchanged modules.
+changed module receives the same tag as the Truster release. The workflow
+checks both repositories for conflicting tags before changing either one.
+GitHub signs the sync App's commit on `main`. The workflow verifies the author,
+signature and generated tree before creating the annotated tag. If tagging
+fails, rerun the same release while its commit is still at the tip of `main`;
+the workflow completes the missing tag without creating another commit.

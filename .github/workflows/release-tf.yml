@@ -101,63 +101,9 @@ jobs:
             gh api "repos/truster-dev/$repo" --jq '.default_branch' | grep -Fx main
           done
 
-      - name: Prepare and preflight distribution repositories
+      - name: Preflight both repositories and publish changed modules
         if: inputs.publish
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          set -eu
-          sync_root="$RUNNER_TEMP/tf-sync"
-          mkdir -p "$sync_root"
-
-          for provider in aws google; do
-            repo="terraform-$provider-truster"
-            destination="$sync_root/$repo"
-            git clone --branch main --single-branch \
-              "https://x-access-token:${GH_TOKEN}@github.com/truster-dev/${repo}.git" "$destination"
-            rsync -a --delete --exclude .git/ "$RUNNER_TEMP/generated/$provider/" "$destination/"
-            git -C "$destination" add --all
-
-            if git -C "$destination" diff --cached --quiet HEAD; then
-              echo "No module changes to publish for $repo"
-              continue
-            fi
-
-            tag_ref=$(git -C "$destination" ls-remote --tags origin \
-              "refs/tags/$RELEASE_TAG")
-            if test -n "$tag_ref"; then
-              echo "::error::Tag $RELEASE_TAG already exists in $repo, but its main branch differs from the generated module"
-              exit 1
-            fi
-
-            touch "$sync_root/$provider.publish"
-          done
-
-          for provider in aws google; do
-            test -f "$sync_root/$provider.publish" || continue
-            repo="terraform-$provider-truster"
-            destination="$sync_root/$repo"
-            git -C "$destination" config user.name "github-actions[bot]"
-            git -C "$destination" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git -C "$destination" commit \
-              -m "Sync truster/truster $RELEASE_TAG (${GITHUB_SHA::8})"
-            git -C "$destination" tag --annotate "$RELEASE_TAG" \
-              --message "Sync from truster/truster $RELEASE_TAG (${GITHUB_SHA::8})"
-          done
-
-      - name: Publish changed modules
-        if: inputs.publish
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          set -eu
-          sync_root="$RUNNER_TEMP/tf-sync"
-          for provider in aws google; do
-            test -f "$sync_root/$provider.publish" || continue
-            repo="terraform-$provider-truster"
-            destination="$sync_root/$repo"
-            git -C "$destination" push --atomic origin \
-              HEAD:refs/heads/main "refs/tags/$RELEASE_TAG"
-            echo "Published $repo $RELEASE_TAG"
-          done
+        run: scripts/publish-tf-modules.sh
